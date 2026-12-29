@@ -1,0 +1,18 @@
+# 預設：所有變更都由維護者審查
+*                         @liaooliver
+
+# 治理層與 CI 閘門：AI 代理不得自改規則
+/.github/                 @liaooliver
+/scripts/gate/            @liaooliver
+/test/gate/               @liaooliver
+/openspec/config.yaml     @liaooliver
+/openspec/schemas/        @liaooliver
+
+# lint、typecheck、test 的實際內容由這些檔案決定
+/package.json             @liaooliver
+/package-lock.json        @liaooliver
+/tsconfig.json            @liaooliver
+/eslint.config.js         @liaooliver
+
+# 系統長期真相
+/openspec/specs/          @liaooliver

@@ -1,0 +1,18 @@
+name: 變更需求
+description: 所有代理工作的起點與稽核錨點
+labels: ["change-request"]
+body:
+  - type: textarea
+    attributes: { label: 目標, description: 要解決什麼問題？為什麼是現在？ }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: 範圍與非目標 }
+    validations: { required: true }
+  - type: dropdown
+    attributes:
+      label: Autonomy Level
+      options: ["L1 人工逐步核准", "L2 PR 閘門把關", "L3 自動化執行"]
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: 風險與回滾方式 }
+    validations: { required: true }
