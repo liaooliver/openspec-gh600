@@ -14,6 +14,7 @@ const accepts: [string, string[], object, object][] = [
   ['封存', [A, T, 'openspec/specs/x/spec.md'], {}, { type: 'archive', change: 'add-x' }],
   ['治理檔', ['.github/CODEOWNERS', 'openspec/config.yaml', 'docs/a.md'], {}, { type: 'governance', change: '' }],
   ['只有文件', ['README.md'], {}, { type: 'governance', change: '' }],
+  ['Git 設定檔', ['.gitignore', '.gitattributes'], {}, { type: 'governance', change: '' }],
 ];
 for (const [name, files, opts, expected] of accepts) test(`放行：${name}`, () => assert.deepEqual(classify(files, opts), expected));
 
@@ -25,6 +26,7 @@ const rejects: [string, string[], object, RegExp][] = [
   ['Impl 偷改閘門腳本', ['src/a.ts', T, 'scripts/gate/cli.ts'], {}, /治理檔必須獨立/],
   ['Impl 偷改 workflow', ['src/a.ts', T, '.github/workflows/openspec-gate.yml'], {}, /治理檔必須獨立/],
   ['Plan 偷改 schema', [P, 'openspec/schemas/gh600-governed/schema.yaml'], {}, /治理檔必須獨立/],
+  ['Impl 夾帶 Git 設定檔', ['src/a.ts', T, '.gitattributes'], {}, /治理檔必須獨立/],
   ['封存夾帶相依套件', [A, T, 'package.json'], {}, /Archive PR/],
   ['程式碼未關聯變更', ['src/a.ts'], { body: 'no link' }, /須關聯/],
   ['說明與實際變更不符', ['src/a.ts', T], { body: 'OpenSpec-Change: other' }, /但實際改動/],
