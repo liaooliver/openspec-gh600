@@ -9,6 +9,7 @@ const GOVERNANCE = [
   /^test\/gate\//,
   /^\.(agents|agent|claude|codex)\//,
   /^(AGENTS|CLAUDE)\.md$/,
+  /^\.git(ignore|attributes)$/,
 ];
 /** 可隨 Impl 或 governance PR 一起變更；單獨變更時走 governance。 */
 const NEUTRAL = [/^docs\//, /^README\.md$/, /^package(-lock)?\.json$/];
