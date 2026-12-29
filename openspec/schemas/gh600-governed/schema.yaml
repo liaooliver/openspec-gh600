@@ -1,6 +1,6 @@
 name: gh600-governed
 version: 1
-description: Default OpenSpec workflow - proposal → specs → design → tasks
+description: GH-600 治理工作流 - proposal → specs → design → eval-plan → tasks
 artifacts:
   - id: proposal
     generates: proposal.md
@@ -16,6 +16,10 @@ artifacts:
         - **New Capabilities**: List capabilities being introduced. Each becomes a new `specs/<capability-path>/spec.md`. Name each capability for a durable system behavior (for example, `user-auth`), not the work in this change (for example, `add-login-endpoint`). Choose a cohesive boundary that can own related requirements as the system evolves; avoid broad catch-all capabilities. Use kebab-case for path segments you introduce (e.g., `user-auth` or `identity/user-auth`) and follow the project's existing spec organization.
         - **Modified Capabilities**: List existing capabilities whose REQUIREMENTS are changing. Only include if spec-level behavior changes (not just implementation details). Each needs a delta spec file. Use the exact existing path under `openspec/specs/`. Leave empty if no requirement changes.
       - **Impact**: Affected code, APIs, dependencies, or systems.
+      - **Governance** (GH-600, enforced by plan-gate):
+        - `Issue: Fixes #<n>` - the GitHub Issue this change traces back to.
+        - `Autonomy Level: L1 | L2 | L3` - L1 human approves each step, L2 PR gates decide, L3 fully automated.
+        - `### Rollback Plan` - the revert boundary (single squash commit) or the feature flag to switch off.
 
       IMPORTANT: The Capabilities section is critical. It creates the contract between
       proposal and specs phases. Research existing specs before filling this in:
@@ -105,6 +109,7 @@ artifacts:
       - Each scenario: `#### Scenario: <name>` with WHEN/THEN format
       - **CRITICAL**: Scenarios MUST use exactly 4 hashtags (`####`). Using 3 hashtags or bullets will fail silently.
       - Every requirement MUST have at least one scenario.
+      - **GH-600**: every scenario name MUST start with its verification level: `#### Scenario: [CI-Deterministic] <name>` when a command can decide pass/fail, or `#### Scenario: [LLM-Judge] <name>` when it needs semantic review. plan-gate rejects untagged scenarios.
       - Every scenario MUST have a WHEN/GIVEN step (its trigger) and a THEN step (its outcome). A scenario with only AND lines or plain prose still counts as a scenario, but `openspec validate` flags it as a warning: normal validation still passes, but `openspec validate --strict` fails on it.
       - Keep each requirement's description (the text between `### Requirement:` and its first scenario) to 500 characters or fewer. `openspec validate` flags longer descriptions in ADDED requirements and in the main spec. This is a warning: normal validation still passes, but `openspec validate --strict` fails on it. When writing a new requirement, state one behavior per requirement: move examples and edge cases into scenarios, and split a requirement that covers several behaviors into separate `### Requirement:` blocks, each with its own scenarios. Under MODIFIED, keep the existing requirement block whole; never split, trim or rewrite existing text just to meet the length. Split an existing long requirement only when the user asks for it, in a change made for that purpose: under MODIFIED, keep its header and every scenario and cut its description down to one behavior without changing its meaning, then add each behavior you removed as its own ADDED requirement with its own scenarios.
 
@@ -194,7 +199,24 @@ artifacts:
 
       Good design docs explain the "why" behind technical decisions.
     requires:
-      - proposal
+      - specs
+
+  - id: eval-plan
+    generates: eval-plan.md
+    description: 前置驗收契約（確定性 CI 檢查 vs. LLM-as-a-Judge 標準）
+    template: eval-plan.md
+    instruction: |
+      依據 specs 與 design，在寫任何程式碼之前定義 Pass/Fail 驗收標準。
+      Plan PR 合併後此檔即鎖定，Executor 不得修改；要改契約必須另開 Plan PR。
+
+      必要章節（標題不可更改，plan-gate 會檢查）：
+      1. **Deterministic Checks**：每個 [CI-Deterministic] 情境對應的測試指令與預期結果。
+      2. **LLM-Judge Criteria**：每個 [LLM-Judge] 情境的判準，寫成 Verifier 可回答是或否的問題。沒有則寫「無」。
+      3. **Boundaries**：允許修改的路徑與禁區。
+      4. **Retry, Escalation & Rollback**：重試上限、停止並請求人工介入的條件、回滾方式。
+    requires:
+      - specs
+      - design
 
   - id: tasks
     generates: tasks.md
@@ -260,14 +282,20 @@ artifacts:
       - Verify the archived result.
       ```
 
+      GH-600: every checkbox MUST contain its deterministic verification command
+      in backticks, for example `npm test`. plan-gate rejects tasks without one.
+      After the Plan PR merges, only the checkbox state may change: impl-gate
+      rejects any other edit to this file.
+
       Reference specs for what needs to be built, design for how to build it.
     requires:
-      - specs
-      - design
+      - eval-plan
 
 apply:
-  requires: [ tasks ]
+  requires: [tasks, eval-plan]
   tracks: tasks.md
   instruction: |
-    Read context files, work through pending tasks, mark complete as you go.
-    Pause if you hit blockers or need clarification.
+    先讀 eval-plan.md，再嚴格依 tasks.md 的順序實作。
+    每完成一項任務須執行該任務的驗證指令，通過後才可勾選。
+    不得修改 proposal.md、specs/、design.md、eval-plan.md；tasks.md 只能改勾選狀態。
+    同一錯誤重試超過 3 次仍失敗，立即停止並輸出根因摘要，請求人工介入。

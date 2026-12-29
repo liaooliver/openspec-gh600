@@ -32,3 +32,12 @@
 ## Impact
 
 <!-- Affected code, APIs, dependencies, systems -->
+
+## Governance
+
+- Issue: Fixes #<!-- 編號 -->
+- Autonomy Level: <!-- L1 | L2 | L3 -->
+
+### Rollback Plan
+
+<!-- revert 邊界或 feature flag -->

@@ -8,6 +8,6 @@
 ### Requirement: <!-- requirement name -->
 <!-- requirement text -->
 
-#### Scenario: <!-- scenario name -->
+#### Scenario: [CI-Deterministic] <!-- scenario name -->
 - **WHEN** <!-- condition -->
 - **THEN** <!-- expected outcome -->
