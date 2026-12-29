@@ -1,23 +1,34 @@
-schema: spec-driven
+schema: gh600-governed
+skillsScope: project
 githubCopilot:
   cloudAgent: false
-skillsScope: project
 
-# Project context (optional)
-# This is shown to AI when creating artifacts.
-# Add your tech stack, conventions, style guides, domain knowledge, etc.
-# Example:
-#   context: |
-#     Tech stack: TypeScript, React, Node.js
-#     We use conventional commits
-#     Domain: e-commerce platform
+context: |
+  本專案採 GitHub Control Plane 治理模式：
+  - 產出物以繁體中文撰寫；標題與 SHALL/MUST、GIVEN/WHEN/THEN 關鍵字保留英文。
+  - 所有變更須關聯 GitHub Issue 編號（如 Fixes #123）。
+  - 規劃與實作分屬不同 PR：Plan PR 只含 openspec/changes/<name>/，合併後才能開 Impl PR。
+  - 禁止修改本次變更範圍以外的既有模組。
+  - 若發現 specs/ 與現行程式碼不一致，先記錄於 proposal.md，不可擅自猜測。
 
-# Per-artifact rules (optional)
-# Add custom rules for specific artifacts.
-# Example:
-#   rules:
-#     proposal:
-#       - Keep proposals under 500 words
-#       - Always include a "Non-goals" section
-#     tasks:
-#       - Break tasks into chunks of max 2 hours
+rules:
+  proposal:
+    - 必須標註 Autonomy Level（L1 人工逐步核准 / L2 PR 閘門把關 / L3 自動化執行）。
+    - 必須包含明確的 Rollback Plan（如 git revert 邊界或 Feature Flag 開關）。
+  specs:
+    - 每個 GIVEN/WHEN/THEN 情境必須標註驗證層級：[CI-Deterministic] 或 [LLM-Judge]。
+  eval-plan:
+    - 每個 [CI-Deterministic] 情境都要對應一條可執行的指令；每個 [LLM-Judge] 情境都要有是非題判準。
+  tasks:
+    - 每個任務須附帶明確的驗證指令（如 npm test、npm run typecheck），禁止無驗證條件的任務。
+    - 實作任務不得與非相關的重構混在同一個項目。
+
+operations:
+  apply:
+    guidance:
+      - 執行前先讀取 eval-plan.md 確認環境限制與禁區。
+      - 同一個測試或工具錯誤重試超過 3 次仍失敗時，立即停止並輸出根因摘要請求人工介入（Escalation），禁止無限迴圈。
+  archive:
+    guidance:
+      - 封存時依 openspec/schemas/gh600-governed/templates/root-cause.md 在變更資料夾建立 root-cause.md。
+      - 依 GH-600 分類記錄根因（Reasoning / Tool Misuse / Context-Env，無失敗則為 None），並提出應更新至 config.yaml 的調校建議。
