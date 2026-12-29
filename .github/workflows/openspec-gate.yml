@@ -1,0 +1,143 @@
+name: OpenSpec GH-600 Gate
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+  merge_group:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openspec-gate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+  HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+
+# 裁判與選手分離：閘門腳本與 OpenSpec CLI 一律取自 base 分支（.trusted/），
+# PR 內對 scripts/gate/ 的修改不會影響自己的判決。
+jobs:
+  classify:
+    name: classify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      pr_type: ${{ steps.scope.outputs.pr_type }}
+      change_name: ${{ steps.scope.outputs.change_name }}
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - &trusted
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ env.BASE_SHA }}", path: .trusted, persist-credentials: false }
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: "24", cache: npm, cache-dependency-path: .trusted/package-lock.json }
+      - id: scope
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: node .trusted/scripts/gate/cli.ts classify
+
+  plan-gate:
+    needs: classify
+    if: needs.classify.outputs.pr_type == 'plan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - *trusted
+      - *node
+      - &install
+        run: npm ci --prefix .trusted --ignore-scripts --no-audit --no-fund
+      - env: { CHANGE_NAME: "${{ needs.classify.outputs.change_name }}" }
+        run: node .trusted/scripts/gate/cli.ts plan
+
+  impl-gate:
+    needs: classify
+    if: needs.classify.outputs.pr_type == 'impl'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - *trusted
+      - *node
+      - *install
+      - env: { CHANGE_NAME: "${{ needs.classify.outputs.change_name }}" }
+        run: node .trusted/scripts/gate/cli.ts impl
+
+  archive-gate:
+    needs: classify
+    if: needs.classify.outputs.pr_type == 'archive'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - *trusted
+      - *node
+      - *install
+      - env: { CHANGE_NAME: "${{ needs.classify.outputs.change_name }}" }
+        run: node .trusted/scripts/gate/cli.ts archive
+
+  governance-gate:
+    needs: classify
+    if: contains(fromJSON('["governance", "revert"]'), needs.classify.outputs.pr_type)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - *trusted
+      - *node
+      - *install
+      - run: node .trusted/scripts/gate/cli.ts governance
+
+  # 確定性 CI：任何可能影響執行結果的 PR 都要跑
+  ci:
+    name: ci (${{ matrix.check }})
+    needs: classify
+    if: contains(fromJSON('["impl", "governance", "revert"]'), needs.classify.outputs.pr_type)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [lint, typecheck, test]
+    steps:
+      - *checkout
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: "24", cache: npm }
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run ${{ matrix.check }}
+
+  # 唯一的 Required Check。每種類型都明列必須成功的工作；skipped、cancelled、未知類型一律失敗。
+  openspec-gate:
+    name: openspec-gate
+    needs: [classify, plan-gate, impl-gate, archive-gate, governance-gate, ci]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          CLASSIFY: ${{ needs.classify.result }}
+          TYPE: ${{ needs.classify.outputs.pr_type }}
+          PLAN: ${{ needs.plan-gate.result }}
+          IMPL: ${{ needs.impl-gate.result }}
+          ARCHIVE: ${{ needs.archive-gate.result }}
+          GOVERNANCE: ${{ needs.governance-gate.result }}
+          CI: ${{ needs.ci.result }}
+        run: |
+          set -euo pipefail
+          need() { for r in "$@"; do [[ "$r" == "success" ]] || { echo "::error::$TYPE 閘門未通過"; exit 1; }; done; }
+          need "$CLASSIFY"
+          case "$TYPE" in
+            plan)              need "$PLAN" ;;
+            impl)              need "$IMPL" "$CI" ;;
+            archive)           need "$ARCHIVE" ;;
+            governance|revert) need "$GOVERNANCE" "$CI" ;;
+            *)                 echo "::error::未知的 PR 類型：$TYPE"; exit 1 ;;
+          esac
+          echo "✓ $TYPE 閘門通過"
