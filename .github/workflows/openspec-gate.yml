@@ -9,9 +9,8 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: openspec-gate-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+# 刻意不設 concurrency：開 PR 同時加標籤會觸發兩次執行，被取消的那次會讓
+# openspec-gate 回報失敗，在 PR 上留下誤導的紅叉。GitHub 只採計最新一次的結果。
 
 env:
   BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
@@ -131,7 +130,7 @@ jobs:
           CI: ${{ needs.ci.result }}
         run: |
           set -euo pipefail
-          need() { for r in "$@"; do [[ "$r" == "success" ]] || { echo "::error::$TYPE 閘門未通過"; exit 1; }; done; }
+          need() { for r in "$@"; do [[ "$r" == "success" ]] || { echo "::error::${TYPE:-classify} 閘門未通過"; exit 1; }; done; }
           need "$CLASSIFY"
           case "$TYPE" in
             plan)              need "$PLAN" ;;
