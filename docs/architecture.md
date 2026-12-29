@@ -39,9 +39,21 @@
 | `config.yaml` 的 rules | 只是提示詞，CLI 不會強制 | `checkPlan` 逐項檢查 |
 | 治理檔歸入 archive | 與封存混用同一條規則 | 獨立為 governance，且不可與程式碼混合 |
 
+## 代理身分
+
+代理以 GitHub App `openspec-gh600-agent` 推送分支與開 PR，不使用維護者的帳號。PR 作者因此不是維護者本人，維護者可以正常核准。
+
+| 權限 | 等級 | 理由 |
+| --- | --- | --- |
+| Contents、Issues、Pull requests | 讀寫 | 推送分支、開 PR、更新 Issue |
+| Actions、Checks、Metadata | 唯讀 | 查看閘門結果 |
+| Workflows、Administration | 無 | 不能修改 CI 閘門的 workflow，也不能修改 Ruleset |
+
+App 只安裝在這個 repo，每次使用的權杖 1 小時後失效，且不在任何 bypass 清單中。私鑰存放在 repo 之外。
+
 ## 已知限制
 
-- **workflow 檔本身**：`pull_request` 事件會使用 PR 版本的 workflow，因此改動 `.github/workflows/` 的 PR 仍可能影響自己的結果。這一點只能靠人工審查與 CODEOWNERS 把關。
-- **身分隔離**：代理若使用你的 GitHub 權杖，就擁有與你相同的管理員權限，包括略過人工審查。請給代理獨立的 bot 帳號或 GitHub App，且不要加入任何 bypass 清單。
+- **workflow 檔本身**：`pull_request` 事件會使用 PR 版本的 workflow，因此改動 `.github/workflows/` 的 PR 仍可能影響自己的結果。代理的 GitHub App 沒有 Workflows 權限，無法推送這類變更；由人類提出的變更則靠審查與 CODEOWNERS 把關。
+- **本機憑證**：代理與維護者共用同一台電腦時，仍可能取得維護者已登入的憑證。代理工作期間請登出維護者的 `gh`。
 - **代理的路徑限制**：Custom Agent 的 `tools` 只能限制工具種類，無法限制路徑。越界寫入會在 PR 階段被擋下，不會在當下被阻止。
 - **Verifier 的結論**：LLM 判斷不是必要檢查。它的意見會成為 PR 對話，必須解決才能合併。
