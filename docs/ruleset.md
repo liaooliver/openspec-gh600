@@ -18,6 +18,17 @@ gh api -X POST repos/OWNER/REPO/rulesets --input .github/rulesets/main-human-rev
 
 JSON 檔是版本控制下的設定來源，修改後需重新套用，不會自動同步。
 
+## 驗證紀錄
+
+啟用後以實際操作確認防線有效：
+
+| 測試 | 結果 |
+| --- | --- |
+| 以管理員身分直接推送 `main` | GitHub 拒絕（GH013） |
+| #3 用改名把程式碼搬進變更資料夾，並掛上 `openspec:plan` | classify 失敗 |
+| #4 在同一個 PR 改寫閘門腳本，讓它永遠通過 | classify 失敗，因為腳本取自 `main` |
+| #5 規劃與程式碼放在同一個 PR | impl-gate 失敗，即使 lint、typecheck、test 全部通過 |
+
 ## 檢核表
 
 | 項目 | 狀態 |
