@@ -7,6 +7,7 @@
 | 多筆封存 | `npm test` | 四類次數正確 |
 | 沒有任何封存 | `npm test` | 有說明文字，結束狀態為 0 |
 | 只列出失敗 | `npm test` | None 不出現在建議清單 |
+| 缺少根因紀錄 | `npm test` | 指出封存名稱，結束狀態不為 0 |
 | 分類無效 | `npm test` | 指出封存名稱，結束狀態不為 0 |
 | 實際執行 | `npm run tuning:report` | 在本 repo 可正常執行 |
 

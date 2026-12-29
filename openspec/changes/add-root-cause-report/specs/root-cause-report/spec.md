@@ -40,6 +40,12 @@
 
 系統 MUST 在封存缺少 `root-cause.md` 或分類無效時，指出是哪一個封存，並以失敗狀態結束。
 
+#### Scenario: [CI-Deterministic] 缺少根因紀錄
+
+- **GIVEN** 一筆封存沒有 `root-cause.md`
+- **WHEN** 維護者執行報表
+- **THEN** 輸出指出該封存名稱，且結束狀態不為 0
+
 #### Scenario: [CI-Deterministic] 分類無效
 
 - **GIVEN** 一筆封存的分類不屬於四個有效值
